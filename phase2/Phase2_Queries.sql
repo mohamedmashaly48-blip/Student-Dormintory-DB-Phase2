@@ -1,15 +1,3 @@
-/*
-  PHASE 2 - Modifying Data, Retrieving Data & Views
-  Course : Systems and Database-1
-  System : Student Dormitory (same database as Phase 1 - do NOT create a new one)
-
-  THIS FILE IS GENERATED: it is the concatenation of the files in phase2/parts/
-  (merged by the team coordinator, Member 6 - see tasks/06_...md).
-  Edit the part files, not this file.
-
-  Run phase1/01_create_database_and_tables.sql FIRST, then this script.
-*/
-GO
 /* ============================================================
    PART 1a - INSERT          | Owner: Member 1 | Guide: tasks/01_member1_part1a_insert.md
    Required: 5+ rows in EVERY table (parents first), including a multi-row INSERT
@@ -175,20 +163,62 @@ GO
 USE [Student_Dormitory];
 GO
 
--- 1b.1 UPDATE #1  (what it changes and why)
--- TODO
+-- 1b.1 UPDATE #1
+SELECT Payment_Id, Status, Payment_Date FROM dbo.Payments WHERE Payment_Id = 15;
+
+UPDATE dbo.Payments
+
+SET    Status = 'Paid', Payment_Date = '2026-10-21'
+
+WHERE  Payment_Id = 15
+	OR Payment_Id = 17;
+
+SELECT Payment_Id, Status, Payment_Date FROM dbo.Payments WHERE Payment_Id = 15;
+
 
 -- 1b.2 UPDATE #2
--- TODO
+SELECT Request_Id, Status FROM dbo.Maintenance_Requests WHERE Request_Id = 7;
+
+UPDATE dbo.Maintenance_Requests
+
+SET    Status = 'In Progress'
+
+WHERE  Request_Id = 7;
+
+SELECT Request_Id, Status FROM dbo.Maintenance_Requests WHERE Request_Id = 7;
+GO
 
 -- 1b.3 DELETE #1  (remember the foreign keys: child rows first)
--- TODO
+
+SELECT Assignment_Id, Status FROM dbo.Room_Assignments WHERE Status = 'Cancelled';
+
+DELETE FROM dbo.Room_Assignments WHERE Status = 'Cancelled';
+
+SELECT COUNT(*) AS Remaining_Assignments FROM dbo.Room_Assignments;
+
+
+
 
 -- 1b.4 DELETE #2
--- TODO
+SELECT Staff_Id, Role FROM dbo.Staff WHERE Role = 'Receptionist';
+
+DELETE FROM dbo.Staff WHERE Role = 'Receptionist';
+
+SELECT COUNT(*) AS Remaining_Staff FROM dbo.Staff;
+GO
 
 -- 1b.5 TRUNCATE on a COPY of a table (make the copy, truncate it, show it is empty)
--- TODO
+
+DROP TABLE IF EXISTS dbo.Student_Copy;
+SELECT * INTO dbo.Student_Copy FROM dbo.Student;
+
+SELECT COUNT(*) AS Before_Truncate FROM dbo.Student_Copy;
+
+TRUNCATE TABLE dbo.Student_Copy;
+
+SELECT COUNT(*) AS After_Truncate FROM dbo.Student_Copy;
+
+SELECT COUNT(*) AS Student_Rows FROM dbo.Student;
 GO
 /* ============================================================
    PART 2 - SELECT & SUBQUERIES | Owner: Member 3 | Guide: tasks/03_member3_part2_select_subqueries.md
@@ -199,16 +229,62 @@ USE [Student_Dormitory];
 GO
 
 -- 2.1 Query 1 (aliases + WHERE + ORDER BY)
--- TODO
+-- Students whose first name starts with 'A' or 'M', or who have a university email,
+-- enrolled since 2024, newest enrollment first.
+SELECT
+	s.Student_Id                          AS [Student_ID],
+    s.First_Name + ' ' + s.Last_Name      AS [Full Name],
+    s.Email                               AS [Email],
+    s.Enrollment_Date                     AS [Enrolled On]
+FROM Student AS s
+WHERE (s.First_Name LIKE 'A%' OR s.First_Name LIKE 'M%' OR s.Email LIKE '%@%.edu%')
+	AND s.Enrollment_Date >= '2024-09-15'
+	ORDER BY s.Enrollment_Date DESC;
 
 -- 2.2 Query 2
--- TODO
+/* Rooms of selected types within a rent range
+,with their building, cheapest first. */
+SELECT
+	b.Building_Name     AS [Building],
+	r.Room_Number       AS [Room_No.],
+	r.Room_Type         AS [Type],
+	r.Capacity             AS [Capacity],
+    r.Monthly_Rent         AS [Monthly Rent]
+FROM Rooms AS r
+JOIN Buildings AS b
+	ON b.Building_Id = r.Building_Id
+WHERE r.Room_Type IN('single', 'double')
+	AND r.Monthly_Rent Between 1000 AND 5000
+ORDER BY r.Monthly_Rent ASC, b.Building_Name ASC;
+GO
 
 -- 2.3 Query 3
--- TODO
+-- Payments that are still pending or late, with the student's name,
+-- highest amount first.
+SELECT
+    p.Payment_Id                         AS [Payment ID],
+    s.First_Name + ' ' + s.Last_Name     AS [Student],
+    p.Amount                             AS [Amount],
+    p.Payment_Month                      AS [For Month],
+    p.Status                             AS [Status]
+FROM Payments AS p
+JOIN Student AS s
+    ON s.Student_Id = p.Student_Id
+WHERE p.Status IN ('Pending', 'Late')
+   OR (p.Status = 'Paid' AND p.Amount > 3000)
+ORDER BY p.Amount DESC, s.Last_Name ASC;
+	
 
 -- 2.4 Subquery
--- TODO
+-- Rooms whose monthly rent is above the average rent of all rooms.
+SELECT
+    r.Room_Id          AS [Room ID],
+    r.Room_Number      AS [Room No.],
+    r.Room_Type        AS [Type],
+    r.Monthly_Rent     AS [Monthly Rent]
+FROM Rooms AS r
+WHERE r.Monthly_Rent > (SELECT AVG(r2.Monthly_Rent) FROM Rooms AS r2)
+ORDER BY r.Monthly_Rent DESC;
 GO
 /* ============================================================
    PART 3 - JOINS | Owner: Member 4 | Guide: tasks/04_member4_part3_joins.md
