@@ -36,6 +36,7 @@ FROM dbo.Rooms
 GROUP BY Room_Type
 ORDER BY Number_of_Rooms DESC;
 
+
 -- 4.6 GROUP BY + HAVING
 -- Students who paid more than 4000 in total.
 -- WHERE filters rows before grouping, HAVING filters the groups after it.
@@ -50,11 +51,4 @@ WHERE p.Status = 'Paid'
 GROUP BY s.Student_Id, s.First_Name, s.Last_Name
 HAVING SUM(p.Amount) > 4000
 ORDER BY Total_Paid DESC;
-GO
-/* ============================================================
-   PART 5 - VIEWS | Owner: Member 6 | Guide: tasks/06_member6_part5_views_and_coordination.md
-   Required: 2+ views (one on a single table, one with JOIN or GROUP BY),
-             SELECT from them, then DROP one
-   ============================================================ */
-USE [Student_Dormitory];
 GO
