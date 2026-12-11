@@ -140,9 +140,7 @@ INSERT dbo.Maintenance_Requests (Request_Id, Description, Request_Date, Status, 
 SET IDENTITY_INSERT dbo.Maintenance_Requests OFF;
 GO
 
--- CHECK: show every table (use these for the screenshots)
--- Expected rows: Buildings 5, Rooms 10, Student 10, Staff 6,
---                Room_Assignments 14, Payments 18, Maintenance_Requests 10
+-- CHECK: show every table
 
 USE [Student_Dormitory];
 Go
