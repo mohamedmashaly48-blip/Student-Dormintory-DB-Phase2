@@ -1,27 +1,14 @@
+/*PHASE 2 SQL:
+	1)Re-read the schema, Check Columns, Constraints, All of Phase 1
+	2)clarify parent/child tables, which one filled first
+	3)distribute tasks over members
+	4)implement + test
+*/
+
 /* ============================================================
-   PART 1a - INSERT          | Owner: Member 1 | Guide: tasks/01_member1_part1a_insert.md
+   PART 1a - INSERT          | Owner: Member 1
    Required: 5+ rows in EVERY table (parents first), including a multi-row INSERT
    ============================================================ */
-/*PHASE 2 SQL query(INSERT Data):
-	1)Re-read the schema, Check Columns, Constraints,
-	2)clarify parent/child tables, which one filled first
-	3)INSERT Data in order using SET IDENTITY_INSERT ON/OFF to manually insert multi-row.
-
-	Insert order (parents first):
-	  1. Buildings             (no foreign keys)
-	  2. Rooms                 (needs Buildings)
-	  3. Student               (no foreign keys)
-	  4. Staff                 (no foreign keys)
-	  5. Room_Assignments      (needs Student, Rooms)
-	  6. Payments              (needs Student, Room_Assignments)
-	  7. Maintenance_Requests  (needs Student, Rooms, Staff)
-
-	Every INSERT below is a MULTI-ROW INSERT (many rows in one statement).
-	SET IDENTITY_INSERT ON lets us type the ID values ourselves; it is turned OFF
-	right after each table.
-
-	I hope everyone have good time, -Mohamed Mohamed Abdelhakeem
-*/
 USE [Student_Dormitory];
 Go
 
@@ -140,9 +127,7 @@ INSERT dbo.Maintenance_Requests (Request_Id, Description, Request_Date, Status, 
 SET IDENTITY_INSERT dbo.Maintenance_Requests OFF;
 GO
 
--- CHECK: show every table (use these for the screenshots)
--- Expected rows: Buildings 5, Rooms 10, Student 10, Staff 6,
---                Room_Assignments 14, Payments 18, Maintenance_Requests 10
+-- CHECK: show every table 
 
 USE [Student_Dormitory];
 Go
@@ -156,56 +141,66 @@ SELECT * FROM dbo.Payments;
 SELECT * FROM dbo.Maintenance_Requests;
 GO
 /* ============================================================
-   PART 1b - UPDATE, DELETE, TRUNCATE | Owner: Member 2 | Guide: tasks/02_member2_part1b_update_delete_truncate.md
+   PART 1b - UPDATE, DELETE, TRUNCATE | Owner: Member 2
    Required: 2+ UPDATE and 2+ DELETE (each with WHERE);
-             1 TRUNCATE on a table NOT referenced by any foreign key (a copy of a table)
+   1 TRUNCATE on a table NOT referenced by any foreign key (a copy of a table)
    ============================================================ */
 USE [Student_Dormitory];
 GO
 
--- 1b.1 UPDATE #1
-SELECT Payment_Id, Status, Payment_Date FROM dbo.Payments WHERE Payment_Id = 15;
+-- 1b.1 UPDATE #1 - a Pending payment becomes Overdue (two columns change at once).
+
+SELECT Payment_Id, Amount, Status, Payment_Date
+FROM dbo.Payments
+WHERE Payment_Id = 15;
 
 UPDATE dbo.Payments
+SET    Status       = 'Overdue'
+WHERE  Payment_Id = 15;
 
-SET    Status = 'Paid', Payment_Date = '2026-10-21'
+SELECT Payment_Id, Amount, Status, Payment_Date
+FROM dbo.Payments
+WHERE Payment_Id = 15;
+GO
 
-WHERE  Payment_Id = 15
-	OR Payment_Id = 17;
-
-SELECT Payment_Id, Status, Payment_Date FROM dbo.Payments WHERE Payment_Id = 15;
-
-
--- 1b.2 UPDATE #2
-SELECT Request_Id, Status FROM dbo.Maintenance_Requests WHERE Request_Id = 7;
+-- 1b.2 UPDATE #2 - a maintenance request moves from Pending to In Progress.
+SELECT Request_Id, Description, Status
+FROM dbo.Maintenance_Requests
+WHERE Request_Id = 7;
 
 UPDATE dbo.Maintenance_Requests
-
 SET    Status = 'In Progress'
+WHERE  Request_Id = 7
+  AND  Status = 'Pending';
 
-WHERE  Request_Id = 7;
-
-SELECT Request_Id, Status FROM dbo.Maintenance_Requests WHERE Request_Id = 7;
+SELECT Request_Id, Description, Status
+FROM dbo.Maintenance_Requests
+WHERE Request_Id = 7;
 GO
 
 -- 1b.3 DELETE #1  (remember the foreign keys: child rows first)
 
-SELECT Assignment_Id, Status FROM dbo.Room_Assignments WHERE Status = 'Cancelled';
+SELECT Assignment_Id, Status 
+FROM dbo.Room_Assignments 
+WHERE Status = 'Cancelled';
+SELECT COUNT(*) AS Remaining_Assignments_Before FROM dbo.Room_Assignments;
 
 DELETE FROM dbo.Room_Assignments WHERE Status = 'Cancelled';
 
-SELECT COUNT(*) AS Remaining_Assignments FROM dbo.Room_Assignments;
-
-
+SELECT COUNT(*) AS Remaining_Assignments_After FROM dbo.Room_Assignments;
+GO
 
 
 -- 1b.4 DELETE #2
+
 SELECT Staff_Id, Role FROM dbo.Staff WHERE Role = 'Receptionist';
+SELECT COUNT(*) AS Remaining_Staff_Before FROM dbo.Staff;
 
 DELETE FROM dbo.Staff WHERE Role = 'Receptionist';
 
-SELECT COUNT(*) AS Remaining_Staff FROM dbo.Staff;
+SELECT COUNT(*) AS Remaining_Staff_After FROM dbo.Staff;
 GO
+
 
 -- 1b.5 TRUNCATE on a COPY of a table (make the copy, truncate it, show it is empty)
 
@@ -221,23 +216,23 @@ SELECT COUNT(*) AS After_Truncate FROM dbo.Student_Copy;
 SELECT COUNT(*) AS Student_Rows FROM dbo.Student;
 GO
 /* ============================================================
-   PART 2 - SELECT & SUBQUERIES | Owner: Member 3 | Guide: tasks/03_member3_part2_select_subqueries.md
+   PART 2 - SELECT & SUBQUERIES | Owner: Member 3 
    Required: 3+ queries with column/table aliases, WHERE (AND/OR, LIKE, IN or BETWEEN),
-             ORDER BY (both ASC and DESC); 1+ subquery
+   ORDER BY (both ASC and DESC); 1+ subquery
    ============================================================ */
 USE [Student_Dormitory];
 GO
 
 -- 2.1 Query 1 (aliases + WHERE + ORDER BY)
--- Students whose first name starts with 'A' or 'M', or who have a university email,
+-- Students whose first name starts with 'A' or 'M', and who have a university email,
 -- enrolled since 2024, newest enrollment first.
 SELECT
-	s.Student_Id                          AS [Student_ID],
-    s.First_Name + ' ' + s.Last_Name      AS [Full Name],
-    s.Email                               AS [Email],
-    s.Enrollment_Date                     AS [Enrolled On]
+	s.Student_Id AS [Student_ID],
+    s.First_Name + ' ' + s.Last_Name AS [Full Name],
+    s.Email AS [Email],
+    s.Enrollment_Date AS [Enrolled On]
 FROM Student AS s
-WHERE (s.First_Name LIKE 'A%' OR s.First_Name LIKE 'M%' OR s.Email LIKE '%@%.edu%')
+WHERE (s.First_Name LIKE 'A%' OR s.First_Name LIKE 'M%' AND s.Email LIKE '%@%.edu%')
 	AND s.Enrollment_Date >= '2024-09-15'
 	ORDER BY s.Enrollment_Date DESC;
 
@@ -245,11 +240,11 @@ WHERE (s.First_Name LIKE 'A%' OR s.First_Name LIKE 'M%' OR s.Email LIKE '%@%.edu
 /* Rooms of selected types within a rent range
 ,with their building, cheapest first. */
 SELECT
-	b.Building_Name     AS [Building],
-	r.Room_Number       AS [Room_No.],
-	r.Room_Type         AS [Type],
-	r.Capacity             AS [Capacity],
-    r.Monthly_Rent         AS [Monthly Rent]
+	b.Building_Name AS [Building],
+	r.Room_Number AS [Room_No.],
+	r.Room_Type AS [Type],
+	r.Capacity AS [Capacity],
+    r.Monthly_Rent AS [Monthly Rent]
 FROM Rooms AS r
 JOIN Buildings AS b
 	ON b.Building_Id = r.Building_Id
@@ -259,18 +254,18 @@ ORDER BY r.Monthly_Rent ASC, b.Building_Name ASC;
 GO
 
 -- 2.3 Query 3
--- Payments that are still pending or late, with the student's name,
+-- Payments that are still pending or Overdue, with the student's name,
 -- highest amount first.
 SELECT
-    p.Payment_Id                         AS [Payment ID],
-    s.First_Name + ' ' + s.Last_Name     AS [Student],
-    p.Amount                             AS [Amount],
-    p.Payment_Month                      AS [For Month],
-    p.Status                             AS [Status]
+    p.Payment_Id AS [Payment ID],
+    s.First_Name + ' ' + s.Last_Name AS [Student],
+    p.Amount AS [Amount],
+    p.Payment_Month AS [For Month],
+    p.Status AS [Status]
 FROM Payments AS p
 JOIN Student AS s
     ON s.Student_Id = p.Student_Id
-WHERE p.Status IN ('Pending', 'Late')
+WHERE p.Status IN ('Pending', 'Overdue')
    OR (p.Status = 'Paid' AND p.Amount > 3000)
 ORDER BY p.Amount DESC, s.Last_Name ASC;
 	
@@ -278,16 +273,17 @@ ORDER BY p.Amount DESC, s.Last_Name ASC;
 -- 2.4 Subquery
 -- Rooms whose monthly rent is above the average rent of all rooms.
 SELECT
-    r.Room_Id          AS [Room ID],
-    r.Room_Number      AS [Room No.],
-    r.Room_Type        AS [Type],
-    r.Monthly_Rent     AS [Monthly Rent]
+    r.Room_Id AS [Room ID],
+    r.Room_Number AS [Room No.],
+    r.Room_Type AS [Type],
+    r.Monthly_Rent AS [Monthly Rent]
 FROM Rooms AS r
 WHERE r.Monthly_Rent > (SELECT AVG(r2.Monthly_Rent) FROM Rooms AS r2)
 ORDER BY r.Monthly_Rent DESC;
 GO
+
 /* ============================================================
-   PART 3 - JOINS | Owner: Member 4 | Guide: tasks/04_member4_part3_joins.md
+   PART 3 - JOINS | Owner: Member 4 
    Required: INNER, LEFT, RIGHT, FULL OUTER (one query each); 1+ query joining 3 tables
    ============================================================ */
 USE [Student_Dormitory];
@@ -370,7 +366,7 @@ WHERE ra.Status = 'Active'
 ORDER BY r.Room_Number ASC, s.Last_Name ASC;
 GO
 /* ============================================================
-   PART 4 - AGGREGATION & GROUPING | Owner: Member 5 | Guide: tasks/05_member5_part4_aggregation_grouping.md
+   PART 4 - AGGREGATION & GROUPING | Owner: Member 5 
    Required: COUNT, SUM, AVG, MAX, MIN (each at least once); 1+ GROUP BY; 1+ HAVING
    ============================================================ */
 USE [Student_Dormitory];
@@ -423,9 +419,9 @@ HAVING SUM(p.Amount) > 4000
 ORDER BY Total_Paid DESC;
 GO
 /* ============================================================
-   PART 5 - VIEWS | Owner: Member 6 | Guide: tasks/06_member6_part5_views_and_coordination.md
+   PART 5 - VIEWS | Owner: Member 6 
    Required: 2+ views (one on a single table, one with JOIN or GROUP BY),
-             SELECT from them, then DROP one
+   SELECT from them, then DROP one
    ============================================================ */
 USE [Student_Dormitory];
 GO
